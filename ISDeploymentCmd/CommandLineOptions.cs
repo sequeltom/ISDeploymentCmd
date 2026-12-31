@@ -61,7 +61,8 @@ namespace ISDeploymentCmd
             var value = colon < 0 ? null : argument.Substring(colon + 1);
 
             // Flags can also be written /Silent+ and /Silent-
-            if (value == null && (name.EndsWith("+") || name.EndsWith("-")))
+            if (value == null && (name.EndsWith("+") || name.EndsWith("-")) &&
+                IsFlag(name.Substring(0, name.Length - 1)))
             {
                 value = name.Substring(name.Length - 1);
                 name = name.Substring(0, name.Length - 1);
@@ -133,6 +134,23 @@ namespace ISDeploymentCmd
                 default:
                     Errors.Add("Unknown option '/" + name + "'.");
                     break;
+            }
+        }
+
+        /// <summary>True for options that don't need a value.</summary>
+        private static bool IsFlag(string name)
+        {
+            switch (name.ToUpperInvariant())
+            {
+                case "?":
+                case "HELP":
+                case "SILENT":
+                case "S":
+                case "CREATEFOLDER":
+                case "CF":
+                    return true;
+                default:
+                    return false;
             }
         }
 

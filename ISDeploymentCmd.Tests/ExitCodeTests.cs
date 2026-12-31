@@ -38,6 +38,23 @@ namespace ISDeploymentCmd.Tests
             Assert.Contains("Usage:", Exe.Run(0, "/?"));
         }
 
+        [Theory]
+        [InlineData("/Nope", "Unknown option '/Nope'")]
+        [InlineData("/Timeout:ten", "/Timeout must be")]
+        public void Help_with_a_bad_option_is_2(string argument, string error)
+        {
+            var output = Exe.Run(2, "/?", argument);
+
+            Assert.Contains(error, output);
+            Assert.Contains("Usage:", output);
+        }
+
+        [Fact]
+        public void Value_option_written_as_a_flag_is_2()
+        {
+            Assert.Contains("Unknown option '/SP+'", Exe.Run(2, "/SP+", Exe.NoServer, "/DP:/SSISDB/F/P"));
+        }
+
         [Fact]
         public void No_arguments_is_2()
         {

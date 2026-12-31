@@ -56,6 +56,17 @@ namespace ISDeploymentCmd.Tests
         }
 
         [Theory]
+        [InlineData("/SP+")]
+        [InlineData("/DS-")]
+        [InlineData("/DP+")]
+        [InlineData("/DF-")]
+        [InlineData("/Timeout+")]
+        public void Only_flags_can_end_in_plus_or_minus(string argument)
+        {
+            Assert.Equal("Unknown option '" + argument + "'.", Assert.Single(ParseValidDeployWith(argument).Errors));
+        }
+
+        [Theory]
         [InlineData("/ProjectPassword:hunter2")]
         [InlineData("/DPD:hunter2")]
         [InlineData("/Pasword:hunter2")]

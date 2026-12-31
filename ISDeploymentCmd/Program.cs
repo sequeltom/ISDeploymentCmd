@@ -27,12 +27,6 @@ namespace ISDeploymentCmd
         {
             var options = CommandLineOptions.Parse(args);
 
-            if (options.ShowHelp)
-            {
-                CommandLineOptions.WriteUsage(output);
-                return ExitSuccess;
-            }
-
             if (options.Errors.Count > 0)
             {
                 foreach (var error in options.Errors)
@@ -40,6 +34,12 @@ namespace ISDeploymentCmd
                 output.WriteLine();
                 CommandLineOptions.WriteUsage(output);
                 return ExitInvalidArguments;
+            }
+
+            if (options.ShowHelp)
+            {
+                CommandLineOptions.WriteUsage(output);
+                return ExitSuccess;
             }
 
             try
