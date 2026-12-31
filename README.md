@@ -40,7 +40,7 @@ Option names are not case-sensitive.
 Version 0.3 and earlier always exited with 0, even when a deployment failed.
 
 ### Compatibility
-Built on .NET 4.0.
+Requires .NET Framework 4.8, which is included in Windows 10 (version 1903 and later), Windows 11 and Windows Server 2022 and later.  
 Works for deploys against SQL Server 2012 or higher
 
 ### Known Issues
@@ -51,5 +51,12 @@ Not at feature parity with ISDeploymentWizard.exe. Unsupported wizard options ar
 - No project password option
 - Only supports Windows authentication
 
-## Tests
-    dotnet test ISDeploymentCmd.Tests
+## Building
+Needs Windows and the .NET SDK, or Visual Studio 2022 or later:
+
+    dotnet build -c Release
+    dotnet test
+
+GitHub Actions builds and tests every pull request and every change to `master`.
+
+To release, push a version tag such as `v0.4.0`. That creates a draft release with `ISDeploymentCmd.zip` attached, to review and publish on GitHub.

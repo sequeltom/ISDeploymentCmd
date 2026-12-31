@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ['v[0-9]*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          $version = @()
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = "-p:Version=$($env:GITHUB_REF_NAME.Substring(1))" }
+          dotnet build ISDeploymentCmd.sln -c Release -warnaserror $version
+
+      - name: Test
+        run: dotnet test ISDeploymentCmd.sln -c Release --no-build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ISDeploymentCmd
+          path: ISDeploymentCmd/bin/Release/net48/ISDeploymentCmd.exe
+          if-no-files-found: error
+
+  # A version tag creates a draft release, to review and publish by hand
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ISDeploymentCmd
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          zip ISDeploymentCmd.zip ISDeploymentCmd.exe
+          gh release create "$GITHUB_REF_NAME" ISDeploymentCmd.zip --draft --verify-tag --generate-notes
