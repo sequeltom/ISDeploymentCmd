@@ -1,166 +1,88 @@
-﻿using System;
+using System;
 using System.Data.SqlClient;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 
 namespace ISDeploymentCmd
 {
-    internal class Program
+    public static class Program
     {
-        public static string SourcePath { get; set; }
-        public static string DestinationServer { get; set; }
-        public static string DestinationPath { get; set; }
-        public static string FolderName { get; set; }
-        public static bool CreateFolder { get; set; }
-        public static bool HelpOrDefaultCallled { get; set; }
+        public const int ExitSuccess = 0;
+        public const int ExitFailed = 1;
+        public const int ExitInvalidArguments = 2;
 
-        private static void Main(string[] args)
+        private const int SqlTimeoutError = -2;
+
+        public static int Main(string[] args)
         {
-            ParseArguments(args);
-
-            if (HelpOrDefaultCallled)
-            {
-                HelpText();
-            }
-            else
-            {
-                var rc = 1;
-
-                var builder =
-                    new SqlConnectionStringBuilder
-                    {
-                        ["Data Source"] = DestinationServer,
-                        ["integrated Security"] = true,
-                        ["Initial Catalog"] = "SSISDB"
-                    };
-
-                var cp = new CatalogProc(builder.ConnectionString);
-
-                if (!CreateFolder)
-                {
-                    
-                    Console.WriteLine("Deploy Started at " + DateTime.Now);
-                    Console.WriteLine("Source File: {0}", SourcePath);
-                    Console.WriteLine("Server: {0}", DestinationServer);
-                    Console.WriteLine("Destination Path: {0}", DestinationPath);
-
-                }
-                else
-                {
-                    Console.WriteLine("Deploy Folder Started at " + DateTime.Now);
-                    Console.WriteLine("Destination Folder: {0}", FolderName);
-                }
-                try
-                {
-                    if (!CreateFolder)
-                    {
-                        rc = cp.DeployProject(GetPartFromPath(DestinationPath, PathPart.FolderName),
-                        GetPartFromPath(DestinationPath, PathPart.ProjectName),
-                        File.ReadAllBytes(SourcePath));
-                    }
-                    else
-                    {
-                        rc = cp.CreateFolder(FolderName);
-                    }
-                    
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine("Error: " + ex.Message);
-                }
-
-                Console.WriteLine(rc == 0 ? "Deployed successfully" : "Deploy failed");
-            }
+            var exitCode = Run(args, Console.Out);
 
             if (Debugger.IsAttached)
                 Console.ReadKey();
+
+            return exitCode;
         }
 
-        private static void ParseArguments(string[] arguments)
+        private static int Run(string[] args, TextWriter output)
         {
-            if (!arguments.Any())
+            var options = CommandLineOptions.Parse(args);
+
+            if (options.Errors.Count > 0)
             {
-                HelpOrDefaultCallled = true;
-                return;
+                foreach (var error in options.Errors)
+                    output.WriteLine("Error: " + error);
+                output.WriteLine();
+                CommandLineOptions.WriteUsage(output);
+                return ExitInvalidArguments;
             }
-            var i = 0;
-            foreach (var arg in arguments)
+
+            if (options.ShowHelp)
             {
-                if (arg.StartsWith("/"))
-                    if (arg.Contains(":"))
-                    {
-                        var parsedargument = arg.Substring(1, arg.IndexOf(':') - 1);
-                        switch (parsedargument)
-                        {
-                            case "SourcePath":
-                            case "SP":
-                                SourcePath = arguments[i].Substring(arguments[i].IndexOf(':') + 1);
-                                break;
-                            case "DestinationServer":
-                            case "DS":
-                                DestinationServer = arguments[i].Substring(arguments[i].IndexOf(':') + 1);
-                                break;
-                            case "DestinationPath":
-                            case "DP":
-                                DestinationPath = arguments[i].Substring(arguments[i].IndexOf(':') + 1);
-                                break;
-                            case "FolderName":
-                            case "DF":
-                                FolderName = arguments[i].Substring(arguments[i].IndexOf(':') + 1);
-                                break;
-                            case "CreateFolder":
-                            case "CF":
-                                CreateFolder = true;
-                                break;
-                            default:
-                                HelpOrDefaultCallled = true;
-                                return;
-                        }
-                    }
-                    else if (arg == "/Silent")
-                    {
-                    }
-                    else
-                    {
-                        HelpOrDefaultCallled = true;
-                        return;
-                    }
-                i++;
+                CommandLineOptions.WriteUsage(output);
+                return ExitSuccess;
             }
-        }
 
-        private static string GetPartFromPath(string destinationPath, PathPart part)
-        {
-            if (destinationPath != null)
+            try
             {
-                var parts = destinationPath.Split('/');
-                return parts[(int) part];
+                var builder = new SqlConnectionStringBuilder
+                {
+                    DataSource = options.DestinationServer,
+                    IntegratedSecurity = true,
+                    InitialCatalog = "SSISDB"
+                };
+                var catalog = new CatalogProc(builder.ConnectionString, options.TimeoutSeconds, output);
+
+                if (options.CreateFolder)
+                {
+                    output.WriteLine("Deploy Folder Started at " + DateTime.Now);
+                    output.WriteLine("Server: {0}", options.DestinationServer);
+                    output.WriteLine("Destination Folder: {0}", options.FolderName);
+                    catalog.CreateFolder(options.FolderName);
+                }
+                else
+                {
+                    output.WriteLine("Deploy Started at " + DateTime.Now);
+                    output.WriteLine("Source File: {0}", options.SourcePath);
+                    output.WriteLine("Server: {0}", options.DestinationServer);
+                    output.WriteLine("Destination Path: {0}", options.DestinationPath);
+                    catalog.DeployProject(options.FolderName, options.ProjectName,
+                        File.ReadAllBytes(options.SourcePath));
+                }
             }
-            return "";
-        }
+            catch (Exception ex)
+            {
+                output.WriteLine("Error: " + ex.Message);
 
-        private static void HelpText()
-        {
-            Console.WriteLine(@"Usage:
-{0}
-[/Silent]
-{{/SourcePath:<string> | /SP:<string>}}
-{{/DestinationServer:<string> | /DS:<string>}}
-{{/DestinationPath:<string> | /DP:<string>}}
-{{/CreateFolder | /CF}}
-{{/FolderName:<string> | /DF:<string>}}
+                var sqlException = ex as SqlException;
+                if (sqlException != null && sqlException.Number == SqlTimeoutError)
+                    output.WriteLine("If the server was still working, allow more time with /Timeout:<seconds>.");
 
-Example:
-{0} /SourcePath:""C:\Packages\MyProject.ispac"" /DestinationServer:""Server\Instance"" /DestinationPath:""/SSISDB/MyFolder/MyProject""
-", AppDomain.CurrentDomain.FriendlyName);
-        }
+                output.WriteLine("Deploy failed");
+                return ExitFailed;
+            }
 
-        private enum PathPart
-        {
-            //DatabaseName = 1,
-            FolderName = 2,
-            ProjectName = 3
+            output.WriteLine("Deployed successfully");
+            return ExitSuccess;
         }
     }
 }
