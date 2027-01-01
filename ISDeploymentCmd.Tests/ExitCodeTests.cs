@@ -72,6 +72,16 @@ namespace ISDeploymentCmd.Tests
         {
             Assert.Contains("Deploy failed", Exe.Run(1, "/SP:no-such-file.ispac", Exe.NoServer, "/DP:/SSISDB/F/P"));
         }
+
+        [Fact]
+        public void Wrong_project_password_is_1_and_is_not_printed()
+        {
+            var output = Exe.Run(1, "/SP:" + ProtectedProjectTests.PathTo("Sensitive-Aes"), "/PP:hunter2",
+                Exe.NoServer, "/DP:/SSISDB/F/P");
+
+            Assert.Contains("password is wrong", output);
+            Assert.DoesNotContain("hunter2", output);
+        }
     }
 
     // Connecting takes about 15 seconds to fail. xUnit runs classes in parallel, so each of these has its own.
@@ -82,6 +92,16 @@ namespace ISDeploymentCmd.Tests
         {
             Assert.Contains("Deploy failed", Exe.Run(1, "/Silent", "/ModelType:Project",
                 "/SP:" + typeof(Program).Assembly.Location, Exe.NoServer, "/DP:/SSISDB/F/P"));
+        }
+    }
+
+    public class UnreachableServerProtectedProjectTests
+    {
+        [Fact]
+        public void A_missing_project_password_is_a_warning()
+        {
+            Assert.Contains("/ProjectPassword", Exe.Run(1, "/SP:" + ProtectedProjectTests.PathTo("Sensitive-Aes"),
+                Exe.NoServer, "/DP:/SSISDB/F/P"));
         }
     }
 

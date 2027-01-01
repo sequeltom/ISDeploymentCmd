@@ -28,6 +28,10 @@ namespace ISDeploymentCmd
         public string FolderName { get; private set; }
 
         public string ProjectName { get; private set; }
+
+        /// <summary>Null if there isn't one. Never print this.</summary>
+        public string ProjectPassword { get; private set; }
+
         public bool CreateFolder { get; private set; }
         public int TimeoutSeconds { get; private set; }
         public bool ShowHelp { get; private set; }
@@ -99,6 +103,12 @@ namespace ISDeploymentCmd
                     // Up to v0.3 this only worked with a value, and any value turned it on
                     CreateFolder = value != "-" && !IsValue(value, "false");
                     break;
+                case "PROJECTPASSWORD":
+                case "PP":
+                    if (string.IsNullOrEmpty(value))
+                        Errors.Add("/ProjectPassword needs a value.");
+                    ProjectPassword = value;
+                    break;
                 case "TIMEOUT":
                 case "TO":
                     ParseTimeout(value);
@@ -117,8 +127,6 @@ namespace ISDeploymentCmd
                 case "SS":
                 case "PACKAGES":
                 case "PK":
-                case "PROJECTPASSWORD":
-                case "PP":
                 case "DESTINATIONAUTHENTICATIONTYPE":
                 case "DAT":
                 case "DESTINATIONUSERNAME":
@@ -217,6 +225,7 @@ Options (names are not case-sensitive):
   /SourcePath:<string>         /SP  The .ispac file to deploy
   /DestinationServer:<string>  /DS  The SQL Server instance (Windows authentication)
   /DestinationPath:<string>    /DP  Where to deploy; the folder is created if needed
+  /ProjectPassword:<string>    /PP  The password, if the project is protected with one
   /CreateFolder                /CF  Only create a folder, don't deploy
   /FolderName:<string>         /DF  The folder to create, with /CreateFolder
   /Timeout:<seconds>           /TO  Limit for each catalog command; 0 is no limit (default {1})

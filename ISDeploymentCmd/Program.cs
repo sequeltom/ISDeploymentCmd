@@ -50,6 +50,13 @@ namespace ISDeploymentCmd
                     IntegratedSecurity = true,
                     InitialCatalog = "SSISDB"
                 };
+                if (options.ProjectPassword != null)
+                {
+                    // The project is sent without its password protection, so don't let it cross the network
+                    // readable. Most servers only have a self-signed certificate, which can't be checked.
+                    builder.Encrypt = true;
+                    builder.TrustServerCertificate = true;
+                }
                 var catalog = new CatalogProc(builder.ConnectionString, options.TimeoutSeconds, output);
 
                 if (options.CreateFolder)
@@ -65,8 +72,14 @@ namespace ISDeploymentCmd
                     output.WriteLine("Source File: {0}", options.SourcePath);
                     output.WriteLine("Server: {0}", options.DestinationServer);
                     output.WriteLine("Destination Path: {0}", options.DestinationPath);
-                    catalog.DeployProject(options.FolderName, options.ProjectName,
-                        File.ReadAllBytes(options.SourcePath));
+
+                    var project = File.ReadAllBytes(options.SourcePath);
+                    if (options.ProjectPassword != null)
+                        project = ProtectedProject.RemovePassword(project, options.ProjectPassword);
+                    else if (ProtectedProject.HasPasswordProtectedValues(project))
+                        output.WriteLine("Warning: The project has values that are encrypted with a password. " +
+                            "Without /ProjectPassword, packages that use them will fail.");
+                    catalog.DeployProject(options.FolderName, options.ProjectName, project);
                 }
             }
             catch (Exception ex)

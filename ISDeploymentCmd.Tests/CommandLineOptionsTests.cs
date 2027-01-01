@@ -67,12 +67,32 @@ namespace ISDeploymentCmd.Tests
         }
 
         [Theory]
-        [InlineData("/ProjectPassword:hunter2")]
+        [InlineData("/ProjectPasword:hunter2")]
         [InlineData("/DPD:hunter2")]
         [InlineData("/Pasword:hunter2")]
         public void Errors_do_not_repeat_passwords(string argument)
         {
             Assert.DoesNotContain("hunter2", Assert.Single(ParseValidDeployWith(argument).Errors));
+        }
+
+        [Theory]
+        [InlineData("/ProjectPassword:a:b /c ", "a:b /c ")]
+        [InlineData("/pp:hunter2", "hunter2")]
+        [InlineData("/Silent", null)]
+        public void ProjectPassword_is_read(string argument, string expected)
+        {
+            var options = ParseValidDeployWith(argument);
+
+            Assert.Empty(options.Errors);
+            Assert.Equal(expected, options.ProjectPassword);
+        }
+
+        [Theory]
+        [InlineData("/ProjectPassword")]
+        [InlineData("/PP:")]
+        public void ProjectPassword_needs_a_value(string argument)
+        {
+            Assert.Equal("/ProjectPassword needs a value.", Assert.Single(ParseValidDeployWith(argument).Errors));
         }
 
         [Theory]

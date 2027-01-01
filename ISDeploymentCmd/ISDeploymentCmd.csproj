@@ -12,4 +12,7 @@
     <!-- The exe is distributed as a single file, so don't generate an exe.config -->
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
 </Project>
