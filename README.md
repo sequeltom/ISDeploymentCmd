@@ -59,4 +59,4 @@ Needs Windows and the .NET SDK, or Visual Studio 2022 or later:
 
 GitHub Actions builds and tests every pull request and every change to `master`.
 
-To release, push a version tag such as `v0.4.0`. That creates a draft release with `ISDeploymentCmd.zip` attached, to review and publish on GitHub.
+To release, push a version tag such as `v0.4.0`. That signs the exe and creates a draft release with `ISDeploymentCmd.zip` attached, to review and publish on GitHub. To test signing without a release, run the Build workflow by hand on `master`.
