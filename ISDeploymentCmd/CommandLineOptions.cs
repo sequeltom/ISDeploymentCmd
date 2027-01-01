@@ -28,6 +28,13 @@ namespace ISDeploymentCmd
         public string FolderName { get; private set; }
 
         public string ProjectName { get; private set; }
+
+        /// <summary>Null if there isn't one. Never print this.</summary>
+        public string ProjectPassword { get; private set; }
+
+        /// <summary>Only matters with a project password, because other deployments don't check the certificate.</summary>
+        public bool TrustServerCertificate { get; private set; }
+
         public bool CreateFolder { get; private set; }
         public int TimeoutSeconds { get; private set; }
         public bool ShowHelp { get; private set; }
@@ -97,7 +104,17 @@ namespace ISDeploymentCmd
                 case "CREATEFOLDER":
                 case "CF":
                     // Up to v0.3 this only worked with a value, and any value turned it on
-                    CreateFolder = value != "-" && !IsValue(value, "false");
+                    CreateFolder = IsOn(value);
+                    break;
+                case "PROJECTPASSWORD":
+                case "PP":
+                    if (string.IsNullOrEmpty(value))
+                        Errors.Add("/ProjectPassword needs a value.");
+                    ProjectPassword = value;
+                    break;
+                case "TRUSTSERVERCERTIFICATE":
+                case "TSC":
+                    TrustServerCertificate = IsOn(value);
                     break;
                 case "TIMEOUT":
                 case "TO":
@@ -117,8 +134,6 @@ namespace ISDeploymentCmd
                 case "SS":
                 case "PACKAGES":
                 case "PK":
-                case "PROJECTPASSWORD":
-                case "PP":
                 case "DESTINATIONAUTHENTICATIONTYPE":
                 case "DAT":
                 case "DESTINATIONUSERNAME":
@@ -148,10 +163,17 @@ namespace ISDeploymentCmd
                 case "S":
                 case "CREATEFOLDER":
                 case "CF":
+                case "TRUSTSERVERCERTIFICATE":
+                case "TSC":
                     return true;
                 default:
                     return false;
             }
+        }
+
+        private static bool IsOn(string flagValue)
+        {
+            return flagValue != "-" && !IsValue(flagValue, "false");
         }
 
         private void ParseTimeout(string value)
@@ -217,6 +239,8 @@ Options (names are not case-sensitive):
   /SourcePath:<string>         /SP  The .ispac file to deploy
   /DestinationServer:<string>  /DS  The SQL Server instance (Windows authentication)
   /DestinationPath:<string>    /DP  Where to deploy; the folder is created if needed
+  /ProjectPassword:<string>    /PP  The password, if the project is protected with one
+  /TrustServerCertificate      /TSC With /ProjectPassword, don't check the server's certificate
   /CreateFolder                /CF  Only create a folder, don't deploy
   /FolderName:<string>         /DF  The folder to create, with /CreateFolder
   /Timeout:<seconds>           /TO  Limit for each catalog command; 0 is no limit (default {1})

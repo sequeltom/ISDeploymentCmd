@@ -2,6 +2,7 @@ using System;
 using System.Data.SqlClient;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 
 namespace ISDeploymentCmd
 {
@@ -12,6 +13,9 @@ namespace ISDeploymentCmd
         public const int ExitInvalidArguments = 2;
 
         private const int SqlTimeoutError = -2;
+
+        // Windows error codes for a certificate that is untrusted, for another name, or expired
+        private static readonly int[] CertificateErrors = { -2146893019, -2146893022, -2146893016 };
 
         public static int Main(string[] args)
         {
@@ -44,13 +48,7 @@ namespace ISDeploymentCmd
 
             try
             {
-                var builder = new SqlConnectionStringBuilder
-                {
-                    DataSource = options.DestinationServer,
-                    IntegratedSecurity = true,
-                    InitialCatalog = "SSISDB"
-                };
-                var catalog = new CatalogProc(builder.ConnectionString, options.TimeoutSeconds, output);
+                var catalog = new CatalogProc(GetConnectionString(options), options.TimeoutSeconds, output);
 
                 if (options.CreateFolder)
                 {
@@ -65,8 +63,14 @@ namespace ISDeploymentCmd
                     output.WriteLine("Source File: {0}", options.SourcePath);
                     output.WriteLine("Server: {0}", options.DestinationServer);
                     output.WriteLine("Destination Path: {0}", options.DestinationPath);
-                    catalog.DeployProject(options.FolderName, options.ProjectName,
-                        File.ReadAllBytes(options.SourcePath));
+
+                    var project = File.ReadAllBytes(options.SourcePath);
+                    if (options.ProjectPassword != null)
+                        project = ProtectedProject.RemovePassword(project, options.ProjectPassword);
+                    else if (ProtectedProject.HasPasswordProtectedValues(project))
+                        output.WriteLine("Warning: The project has values that are encrypted with a password. " +
+                            "Without /ProjectPassword, packages that use them will fail.");
+                    catalog.DeployProject(options.FolderName, options.ProjectName, project);
                 }
             }
             catch (Exception ex)
@@ -76,6 +80,9 @@ namespace ISDeploymentCmd
                 var sqlException = ex as SqlException;
                 if (sqlException != null && sqlException.Number == SqlTimeoutError)
                     output.WriteLine("If the server was still working, allow more time with /Timeout:<seconds>.");
+                if (sqlException != null && CertificateErrors.Contains(sqlException.Number))
+                    output.WriteLine("The project was not sent, because the server's certificate could not be verified. " +
+                        "If you trust this server and network, add /TrustServerCertificate.");
 
                 output.WriteLine("Deploy failed");
                 return ExitFailed;
@@ -83,6 +90,26 @@ namespace ISDeploymentCmd
 
             output.WriteLine("Deployed successfully");
             return ExitSuccess;
+        }
+
+        public static string GetConnectionString(CommandLineOptions options)
+        {
+            var builder = new SqlConnectionStringBuilder
+            {
+                DataSource = options.DestinationServer,
+                IntegratedSecurity = true,
+                InitialCatalog = "SSISDB"
+            };
+
+            // With a password, the project is sent decrypted. Don't let others read it on the network,
+            // and don't send it to a server that only pretends to be the right one.
+            if (options.ProjectPassword != null)
+            {
+                builder.Encrypt = true;
+                builder.TrustServerCertificate = options.TrustServerCertificate;
+            }
+
+            return builder.ConnectionString;
         }
     }
 }
