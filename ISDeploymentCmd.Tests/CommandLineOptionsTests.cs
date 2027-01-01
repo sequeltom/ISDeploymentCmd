@@ -1,3 +1,4 @@
+using System.Data.SqlClient;
 using System.Linq;
 using Xunit;
 
@@ -93,6 +94,30 @@ namespace ISDeploymentCmd.Tests
         public void ProjectPassword_needs_a_value(string argument)
         {
             Assert.Equal("/ProjectPassword needs a value.", Assert.Single(ParseValidDeployWith(argument).Errors));
+        }
+
+        [Theory]
+        [InlineData("/TrustServerCertificate", true)]
+        [InlineData("/tsc", true)]
+        [InlineData("/TSC+", true)]
+        [InlineData("/TSC-", false)]
+        [InlineData("/TSC:false", false)]
+        [InlineData("/Silent", false)]
+        public void The_certificate_is_only_trusted_on_request(string argument, bool trusted)
+        {
+            var options = ParseValidDeployWith(argument, "/PP:x");
+
+            Assert.Empty(options.Errors);
+            var connection = new SqlConnectionStringBuilder(Program.GetConnectionString(options));
+            Assert.True(connection.Encrypt);
+            Assert.Equal(trusted, connection.TrustServerCertificate);
+        }
+
+        [Fact]
+        public void Without_a_project_password_the_connection_is_the_same_as_before()
+        {
+            Assert.Equal("Data Source=srv;Initial Catalog=SSISDB;Integrated Security=True",
+                Program.GetConnectionString(ParseValidDeployWith()));
         }
 
         [Theory]

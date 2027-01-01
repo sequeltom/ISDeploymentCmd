@@ -21,6 +21,7 @@ Create a folder only:
 | `/DestinationServer:<string>` | `/DS` | The SQL Server instance |
 | `/DestinationPath:<string>` | `/DP` | `/SSISDB/<folder>/<project>` |
 | `/ProjectPassword:<string>` | `/PP` | The password, if the project is protected with one |
+| `/TrustServerCertificate` | `/TSC` | With `/ProjectPassword`, don't check the server's certificate |
 | `/CreateFolder` | `/CF` | Only create a folder, don't deploy |
 | `/FolderName:<string>` | `/DF` | The folder to create, with `/CreateFolder` |
 | `/Timeout:<seconds>` | `/TO` | Limit for each catalog command; 0 is no limit. The default is 600 |
@@ -32,7 +33,9 @@ Create a folder only:
 Option names are not case-sensitive.
 
 ### Project passwords
-For a project saved with `EncryptSensitiveWithPassword` or `EncryptAllWithPassword`, pass its password with `/ProjectPassword`. ISDeploymentCmd decrypts the project in memory and sends it over an encrypted connection, and the catalog encrypts the sensitive values again with its own keys. The server's certificate is not checked. If you leave the password out of a project that needs it, you get a warning or an error.
+For a project saved with `EncryptSensitiveWithPassword` or `EncryptAllWithPassword`, pass its password with `/ProjectPassword`. ISDeploymentCmd decrypts the project in memory and sends it over an encrypted connection, and the catalog encrypts the sensitive values again with its own keys. If you leave the password out of a project that needs it, you get a warning or an error.
+
+With a project password, the server needs a certificate that this computer trusts, because the secrets are readable to the server that receives them. Many servers only have a self-signed certificate, which gives an error. If you trust the server and the network, add `/TrustServerCertificate` to skip the check.
 
 Other programs on the computer can see a password on the command line while the tool runs. Projects protected with a user key can't be decrypted this way, so save them with a different protection level.
 

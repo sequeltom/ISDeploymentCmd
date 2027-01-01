@@ -2,6 +2,7 @@ using System;
 using System.Data.SqlClient;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 
 namespace ISDeploymentCmd
 {
@@ -12,6 +13,9 @@ namespace ISDeploymentCmd
         public const int ExitInvalidArguments = 2;
 
         private const int SqlTimeoutError = -2;
+
+        // Windows error codes for a certificate that is untrusted, for another name, or expired
+        private static readonly int[] CertificateErrors = { -2146893019, -2146893022, -2146893016 };
 
         public static int Main(string[] args)
         {
@@ -44,20 +48,7 @@ namespace ISDeploymentCmd
 
             try
             {
-                var builder = new SqlConnectionStringBuilder
-                {
-                    DataSource = options.DestinationServer,
-                    IntegratedSecurity = true,
-                    InitialCatalog = "SSISDB"
-                };
-                if (options.ProjectPassword != null)
-                {
-                    // The project is sent without its password protection, so don't let it cross the network
-                    // readable. Most servers only have a self-signed certificate, which can't be checked.
-                    builder.Encrypt = true;
-                    builder.TrustServerCertificate = true;
-                }
-                var catalog = new CatalogProc(builder.ConnectionString, options.TimeoutSeconds, output);
+                var catalog = new CatalogProc(GetConnectionString(options), options.TimeoutSeconds, output);
 
                 if (options.CreateFolder)
                 {
@@ -89,6 +80,9 @@ namespace ISDeploymentCmd
                 var sqlException = ex as SqlException;
                 if (sqlException != null && sqlException.Number == SqlTimeoutError)
                     output.WriteLine("If the server was still working, allow more time with /Timeout:<seconds>.");
+                if (sqlException != null && CertificateErrors.Contains(sqlException.Number))
+                    output.WriteLine("The project was not sent, because the server's certificate could not be verified. " +
+                        "If you trust this server and network, add /TrustServerCertificate.");
 
                 output.WriteLine("Deploy failed");
                 return ExitFailed;
@@ -96,6 +90,26 @@ namespace ISDeploymentCmd
 
             output.WriteLine("Deployed successfully");
             return ExitSuccess;
+        }
+
+        public static string GetConnectionString(CommandLineOptions options)
+        {
+            var builder = new SqlConnectionStringBuilder
+            {
+                DataSource = options.DestinationServer,
+                IntegratedSecurity = true,
+                InitialCatalog = "SSISDB"
+            };
+
+            // With a password, the project is sent decrypted. Don't let others read it on the network,
+            // and don't send it to a server that only pretends to be the right one.
+            if (options.ProjectPassword != null)
+            {
+                builder.Encrypt = true;
+                builder.TrustServerCertificate = options.TrustServerCertificate;
+            }
+
+            return builder.ConnectionString;
         }
     }
 }
